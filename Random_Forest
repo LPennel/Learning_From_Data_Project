@@ -1,0 +1,71 @@
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import cross_val_score, train_test_split
+from sklearn.metrics import classification_report
+from sklearn.model_selection import GridSearchCV
+import numpy as np
+from imblearn.over_sampling import SMOTE
+
+df = pd.read_csv('creditcard.csv')
+
+X = df.drop(columns={"Class", "V23", "V24", "V25"})
+y = df["Class"]
+
+X_train, X_Test, y_train, y_Test = train_test_split(X, y, test_size=0.2)
+
+smote = SMOTE()
+
+X_Smote, y_Smote = smote.fit_resample(X_train,y_train)
+print("SMOTE")
+
+RandomForest = RandomForestClassifier(n_jobs=-1, verbose=2)
+print("Forest")
+
+parameters_tune = {'n_estimators': (100, 200, 300), 'max_depth': (10, 20, 30), 'min_samples_leaf': (1, 2, 5)}
+tuned = GridSearchCV(RandomForest, parameters_tune)
+print("Tuned")
+
+tuned.fit(X_train, y_train)
+print("Fit")
+
+#cvscore = cross_val_score(RandomForest, X, y.values.ravel(), cv=5, scoring='recall')
+#avg_acc = np.average(cvscore)
+#print(avg_acc)
+
+y_pred = tuned.predict(X_Test)
+
+print("Classification Report:")
+print(classification_report(y_Test, y_pred))
+
+feature_importance = pd.Series(tuned.feature_importances_, index=X.columns).sort_values(ascending=False)
+#feature_importance = RandomForest.feature_importances_
+
+#feature_importance = pd.Series(feature_importance, index=X_Smote.columns).sort_values(ascending=True)
+print(feature_importance)
+print("Best hyperparameters:", tuned.best_params_)
+
+##
+
+"""
+Classification Report: (Untunned, no k-folds, only dropped a few V)
+              precision    recall  f1-score   support
+
+           0       1.00      1.00      1.00     56873
+           1       0.91      0.84      0.88        89
+
+    accuracy                           1.00     56962
+   macro avg       0.96      0.92      0.94     56962
+weighted avg       1.00      1.00      1.00     56962
+
+
+Classification Report: (Untuned, 5 k-fold, only a few dropped)
+              precision    recall  f1-score   support
+
+           0       1.00      1.00      1.00     56865
+           1       0.96      0.73      0.83        97
+
+    accuracy                           1.00     56962
+   macro avg       0.98      0.87      0.92     56962
+weighted avg       1.00      1.00      1.00     56962
+"""
